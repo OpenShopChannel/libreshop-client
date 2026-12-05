@@ -50,6 +50,8 @@ int process_inputs(int limit, int* offset, int* index, int noscroll) {
     while(true) {
 
         VIDEO_WaitVSync();
+        VIDEO_WaitVSync();
+        VIDEO_WaitVSync();
         PAD_ScanPads();        
         WPAD_ScanPads();
         
@@ -170,8 +172,7 @@ void progress_bar(int percent, int line) {
 }
 
 void download_app(const char* appname, const char* _hostname, json_t* app, char* user_agent) {
-    json_t* urls = json_object_get(app, "url");
-    json_t* sizes = json_object_get(app, "file_size");
+    json_t* archive = json_object_get(json_object_get(app, "assets"), "archive");
 
     char* title = malloc(12 + strlen(appname) + 1);
     sprintf(title, "Downloading %s", appname);
@@ -190,7 +191,7 @@ void download_app(const char* appname, const char* _hostname, json_t* app, char*
 
     print_bottombar(0, 0, 24, "Please wait until the bars finish.", 1);
 
-    char* fullurl = strdup(json_string_value(json_object_get(urls, "zip")));
+    char* fullurl = strdup(json_string_value(json_object_get(archive, "url")));
     struct yuarel url_info;
     yuarel_parse(&url_info, fullurl);
 
@@ -202,7 +203,7 @@ void download_app(const char* appname, const char* _hostname, json_t* app, char*
     char buf[512];
     int received = 0;
     int current = 0;
-    float total = json_integer_value(json_object_get(sizes, "zip_compressed")) / 100;
+    float total = json_integer_value(json_object_get(archive, "size")) / 100;
     while ((received = net_recv(w_dl_res.socket, buf, 512, 0)) > 0) {
         current += received;
         int percent = current / total;
@@ -326,6 +327,7 @@ void app_info(json_t* config, const char* hostname, json_t* app, char* user_agen
     char* name = strdup(json_string_value(json_object_get(app, "name")));
     const char* version = json_string_value(json_object_get(app, "version"));
     const char* authors = json_string_value(json_object_get(app, "author"));
+    int downloads = json_integer_value(json_object_get(app, "downloads"));
     time_t release_ts = json_integer_value(json_object_get(app, "release_date"));
 
     char timestring[12];
@@ -345,12 +347,16 @@ void app_info(json_t* config, const char* hostname, json_t* app, char* user_agen
 
     fprintf(temp, OVERSCAN_X_SPACES "Created by %s", authors);
     for (j = ftell(temp); j < i; j++) fputc(' ', temp);
-    lines++, i += 77 * 2;
+    lines++, i += 77;
     
     fprintf(temp, OVERSCAN_X_SPACES "Released on %s", timestring);
     for (j = ftell(temp); j < i; j++) fputc(' ', temp);
+    lines++, i += 77*2;
+    
+    fprintf(temp, OVERSCAN_X_SPACES "Download count : %d", downloads);
+    for (j = ftell(temp); j < i; j++) fputc(' ', temp);
     lines += 2;
-
+   
     const char* description = json_string_value(json_object_get(json_object_get(app, "description"), "long"));
     if (description) {
         int desclen = strlen(description);
