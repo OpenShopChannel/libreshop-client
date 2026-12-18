@@ -33,7 +33,8 @@ LDFLAGS	=	-g $(MACHDEP) -Wl,-Map,$(notdir $@).map
 #---------------------------------------------------------------------------------
 # any extra libraries we wish to link with the project
 #---------------------------------------------------------------------------------
-LIBS	:=	-lwiiuse -lbte -lfat -logc -lm -lzip -lz -lbz2 -ljansson -lwinyl -lyuarel
+
+LIBS	:=	-lwiiuse -lbte -lfat -lpng -logc -lm -lcurl -lzip -lz -lbz2  -lmbedtls -lmbedcrypto -lmbedx509 -lwiisocket -ljansson
 
 #---------------------------------------------------------------------------------
 # list of directories containing libraries, this must be the top level containing

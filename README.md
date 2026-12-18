@@ -5,9 +5,9 @@ Wii Homebrew downloader. Powered by Open Shop Channel
 ### Build instructions
 Before building, install these dependencies:
 ```
-pacman -S ppc-zip ppc-jansson wii-winyl ppc-yuarel
+pacman -S ppc-zip ppc-jansson
 ```
-You will need to add the [nez-wii](https://wii.nezbednik.eu.org) pacman repository.
+You need to install wii-curl from https://github.com/AndrewPiroli/wii-curl
 
 ```
 ./data/create_acknowledgements
