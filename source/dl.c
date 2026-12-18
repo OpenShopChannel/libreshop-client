@@ -93,6 +93,7 @@ void dl_deinit() {
 int dl_download_from_url_to_mem(const char* url, response* data) {
 	data->str = calloc(1, 1);
 	data->sz = 0;
+	curl_easy_setopt(curl, CURLOPT_NOBODY, 0L);
 	curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_chunk_to_mem);
 	curl_easy_setopt(curl, CURLOPT_WRITEDATA, (void*)data);
 	curl_easy_setopt(curl, CURLOPT_URL, url);
@@ -103,6 +104,7 @@ int dl_download_from_url_to_mem(const char* url, response* data) {
 
 int dl_download_from_url_to_file(const char* url, response_fd* data) {
 	data->sz = 0;
+	curl_easy_setopt(curl, CURLOPT_NOBODY, 0L);
 	curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_chunk_to_file);
 	curl_easy_setopt(curl, CURLOPT_WRITEDATA, (void*)data);
 	curl_easy_setopt(curl, CURLOPT_URL, url);
