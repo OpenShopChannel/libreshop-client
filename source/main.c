@@ -254,7 +254,7 @@ int main(int argc, char **argv) {
         logprint(0, "provided by ");
         printf("%s\n", json_string_value(json_object_get(information, "provider")));
         
-        start_tui(config);
+        start_tui(config, _config);
         
         free(information);
         free(contents);
