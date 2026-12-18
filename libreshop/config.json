@@ -1,0 +1,11 @@
+{
+    "repositories": [
+        "hbb1.oscwii.org"
+    ],
+    "download_icons_dialog": 
+        true
+    ,
+    "icons_zip_size": [
+        0
+    ]
+}
