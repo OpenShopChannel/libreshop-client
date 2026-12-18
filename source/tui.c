@@ -684,7 +684,7 @@ void surf_repository(json_t* config, const char* hostname, FILE* _config) {
 
     const char* name = json_string_value(json_object_get(information, "name"));
     size_t zip_size = 0;
-    int ret = dl_get_size_from_url(zip_url, &zip_size);
+    dl_get_size_from_url(zip_url, &zip_size);
     if(json_integer_value(json_object_get(config, "download_zip_dialog")) &&
      zip_size != json_integer_value(json_object_get(config, "icons_zip_size")))
     {
