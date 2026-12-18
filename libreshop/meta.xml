@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <app version="1">
 	<name>LibreShop</name>
-	<version>0.2</version>
+	<version>0.3</version>
 	<release_date>20240428000000</release_date>
 	<coder>The LibreShop Team</coder>
 	<short_description>Download homebrew apps</short_description>
