@@ -110,3 +110,17 @@ int dl_download_from_url_to_file(const char* url, response_fd* data) {
 	
 	return ret;
 }
+
+int dl_get_size_from_url(const char* url, size_t* dest) {
+	curl_easy_setopt(curl, CURLOPT_URL, url);
+	curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+	curl_easy_setopt(curl, CURLOPT_NOBODY, 1L);
+	int ret = curl_easy_perform(curl);
+	if(ret == CURLE_OK) {
+		curl_off_t size = 0;
+		ret = curl_easy_getinfo(curl, CURLINFO_CONTENT_LENGTH_DOWNLOAD_T, &size);
+		*dest = size;
+		if (ret != CURLE_OK || *dest < 0) return ret;
+	}
+	return ret;
+}

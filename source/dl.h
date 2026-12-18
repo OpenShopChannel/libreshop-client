@@ -38,5 +38,6 @@ void dl_deinit();
 void dl_set_file_chunk_cb(void (*cb)(void* data));
 int dl_download_from_url_to_mem(const char* url, response* data);
 int dl_download_from_url_to_file(const char* url, response_fd* data);
+int dl_get_size_from_url(const char* url, size_t* dest);
 
 #endif
