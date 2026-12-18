@@ -443,8 +443,6 @@ void app_info(json_t* config, const char* hostname, json_t* app) {
         icon_buff = malloc(f_size);
         fread(icon_buff, 1, f_size, fp);
         fclose(fp);
-        printf("\n f_size %ld", f_size);
-        sleep(1);
     } else {
         printf("Failed!");
         sleep(1);
