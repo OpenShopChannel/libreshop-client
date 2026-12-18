@@ -433,8 +433,8 @@ void app_info(json_t* config, const char* hostname, json_t* app) {
     printf("\n\n\n     Getting icon...Please wait");
 
     uint8_t* icon_buff = NULL;
-    char* icon_path = calloc(12 + strlen(json_string_value(json_object_get(app, "slug"))) + 4 + 1, 1);
-    sprintf(icon_path, "/apps_icons/%s.png", json_string_value(json_object_get(app, "slug")));
+    char* icon_path = calloc(12 + strlen(json_string_value(json_object_get(app, "slug"))) + strlen(APPS_DIR) + 4 + 1, 1);
+    sprintf(icon_path,APPS_DIR "/apps_icons/%s.png", json_string_value(json_object_get(app, "slug")));
     FILE* fp = fopen(icon_path, "rb");
     struct stat st;
     if(fp) {
@@ -587,9 +587,9 @@ void download_icons(const char* hostname, size_t zip_size) {
 
         int slashes2 = 0;
         DIR* check;
-        check = opendir("/apps_icons/");
+        check = opendir(APPS_DIR "/apps_icons/");
         if (!check) {
-            if (mkdir("/apps_icons/", 0600) != 0) {
+            if (mkdir(APPS_DIR "/apps_icons/", 0600) != 0) {
                 printf("\ncreating directory %s failed - HOME (Start) to exit\n", name);
                 home_exit(true);
             }
@@ -622,8 +622,8 @@ void download_icons(const char* hostname, size_t zip_size) {
 
         free(name);
 
-        char* filename = malloc(strlen(stat.name) + 12 + 2);
-        sprintf(filename, "/apps_icons/%s", stat.name);
+        char* filename = malloc(strlen(stat.name) + strlen(APPS_DIR) + 12 + 2);
+        sprintf(filename, "%s/apps_icons/%s", APPS_DIR, stat.name);
 
         printf("\x1b[12;0H" BLNK "\x1b[1A" OVERSCAN_X_SPACES "  (%d/%d) Extracting file %s\x1b[12;%dH%%", i + 1, entryamount, filename, 77 - OVERSCAN_X - 3);
 
@@ -662,19 +662,11 @@ void download_icons(const char* hostname, size_t zip_size) {
     fclose(fp);
 
     printf("\x1b[17;%dH(3/3) Installation complete.", OVERSCAN_X + 2);
-    printf("\x1b[%d;%dH     Press any button to continue.", 28 - OVERSCAN_Y, 43 - OVERSCAN_X);
-
-    while(true) {
-        VIDEO_WaitVSync();
-        PAD_ScanPads();  
-        WPAD_ScanPads();
-        if (WPAD_ButtonsDown(0) || PAD_ButtonsDown(0)) break;
-    }
-
+    sleep(1);
     free(title);
 }
 
-void surf_repository(json_t* config, const char* hostname, FILE* _config) {
+void surf_repository(json_t* config, const char* hostname) {
     json_t* repos = json_object_get(config, "repos");
     json_t* repo = json_object_get(repos, hostname);
     json_t* information = json_object_get(repo, "information");
@@ -685,12 +677,14 @@ void surf_repository(json_t* config, const char* hostname, FILE* _config) {
     const char* name = json_string_value(json_object_get(information, "name"));
     size_t zip_size = 0;
     dl_get_size_from_url(zip_url, &zip_size);
-    if(json_integer_value(json_object_get(config, "download_zip_dialog")) &&
-     zip_size != json_integer_value(json_object_get(config, "icons_zip_size")))
+    if(json_is_true(json_object_get(config, "download_icons_dialog"))
+        && zip_size != (size_t)json_integer_value(json_object_get(config, "icons_zip_size")))
     {
         download_icons(hostname, zip_size);
         json_object_set(config, "icons_zip_size", json_integer(zip_size));
+        FILE* _config = fopen(APPS_DIR "/config.json", "w");
         json_dumpf(config, _config, JSON_INDENT(2));
+        fclose(_config);
     }
     char* title = malloc(strlen(name) + 1 + 8);
     sprintf(title, "Surfing %s", name);
@@ -757,7 +751,7 @@ void open_settings() {
     }
 }
 
-void start_tui(json_t* config, FILE* _config) {
+void start_tui(json_t* config) {
     json_t* repositories = json_object_get(config, "repositories");
     int reposamount = json_array_size(repositories);
     json_t* repos = json_object_get(config, "repos");
@@ -788,7 +782,7 @@ void start_tui(json_t* config, FILE* _config) {
         if (ret == -1) break;
         else if (ret == 1) {
             const char* hostname = json_string_value(json_array_get(repositories, index));
-            surf_repository(config, hostname, _config);
+            surf_repository(config, hostname);
         }
         else if (ret == 3) {
             open_settings();
