@@ -31,10 +31,13 @@ u32 gettime() {
 }
 
 void printheader() {
+    int rows = 0, cols = 0;
+    CON_GetMetrics(&cols, &rows);
     printf("\x1b[44m");
-    printf("                                                                           \n");
-    printf("     LibreShop v%s%.*s\n", VERSION, 59 - strlen(VERSION), "                                                           ");
-    printf("                                                                           \n");
+    printf("%*s\n", cols,"");
+    printf("     LibreShop v" VERSION);
+    printf("%*s\n", cols - strlen("     LibreShop v" VERSION),"");
+    printf("%*s\n", cols,"");
     printf("\x1b[40m\n");
 }
 
@@ -87,7 +90,7 @@ int main(int argc, char **argv) {
 
 	xfb = MEM_K0_TO_K1(SYS_AllocateFramebuffer(rmode));
 
-	console_init(xfb,20,20,rmode->fbWidth,rmode->xfbHeight,rmode->fbWidth*VI_DISPLAY_PIX_SZ);
+	console_init(xfb,24,24,rmode->fbWidth- 24,rmode->xfbHeight-24,rmode->fbWidth*VI_DISPLAY_PIX_SZ);
 
     VIDEO_Configure(rmode);
 

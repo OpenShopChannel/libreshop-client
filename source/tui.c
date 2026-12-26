@@ -12,6 +12,20 @@
 
 #define INTLEN(x) ({int r = 1; int v = x; while(v > 9) { r++; v /= 10; }; r;})
 
+#define RIGHT_MIDDLE_LINK 185
+#define VER_BAR 186
+#define RIGHT_TOP_CORNER 187
+#define RIGHT_BOTTOM_CORNER 188
+#define LEFT_BOTTOM_CORNER 200
+#define LEFT_TOP_CORNER 201
+#define BOTTOM_MIDDLE_LINK 202
+#define TOP_MIDDLE_LINK 203
+#define LEFT_MIDDLE_LINK 204
+#define HOR_BAR 205
+#define CENTER_PLUS_LINK 206
+
+#define AI_FLAG "AI_ASSISTED"
+#define NAND_FLAG "WRITES_TO_NAND"
 
 // needed for MIN
 #include <sys/param.h>
@@ -25,29 +39,29 @@
 
 #include "acknowledgements_json.h"
 
+int CON_ROWS = 0, CON_COLS = 0;
+
 void clear_screen() {
     printf("\x1b[2J");
 }
 
-void print_topbar(char* msg) {
-    int spacesneeded = 77 - OVERSCAN_X * 2 -     11    -   2  - strlen(msg) - strlen(VERSION);
-    /*                                      LibreShop_v spaces */
-    char buf[spacesneeded + 1];
-    for (int i = 0; i < spacesneeded; i++) {
-        buf[i] = ' ';
-    }
-    buf[spacesneeded] = '\0';
-    printf(OVERSCAN_Y_LINES OVERSCAN_X_SPACES "%s %s LibreShop v" VERSION "\n" LINE, msg, buf);
+void POSCursor(uint8_t X, uint8_t Y) {
+	printf("\x1b[%d;%dH", Y, X);
 }
 
-// these pointer stuff are so confusing. damn im a javascript dev do yall think i need this in my life
+void print_topbar(char* text) {
+    POSCursor(1, 1);
+    printf(" %s",  text);
+    POSCursor(CON_COLS - (strlen(VERSION) + strlen("LibreShop v")) - 1, 0);
+    printf("LibreShop v" VERSION);
+    POSCursor(1, 2);
+    for(int i = 0; i < CON_COLS; i++) putchar('=');
+}
+
 int process_inputs(int limit, int* offset, int* index, int noscroll) {
-    int canDisplayAmount = MIN(25 - OVERSCAN_Y_TIMES_2, limit - *(int*)offset);
+    int canDisplayAmount = MIN(CON_ROWS - 4, limit - *(int*)offset);
     int maxOffset = MAX(0, limit - canDisplayAmount);
     int endOfIndex = *(int*)offset + canDisplayAmount;
-
-    //printf("\x1b[27;20H");
-    //printf("   l %d o %d i %d cDA %d mO %d eOI %d   ", limit, *(int*)offset, *(int*)index, canDisplayAmount, maxOffset, endOfIndex);
 
     int ret = 0;
     while(true) {
@@ -119,59 +133,76 @@ int process_inputs(int limit, int* offset, int* index, int noscroll) {
 }
 
 void print_cursor(int currentfile, int cursor) {
-    char cur[OVERSCAN_X + 1];
-    strncpy(cur, OVERSCAN_X_SPACES, OVERSCAN_X + 1);
-    if (currentfile == cursor) cur[OVERSCAN_X - 2] = '>';
-    printf("%s", cur);
+    POSCursor(1, currentfile + 3);
+    if (currentfile == cursor) {
+        putchar('>');
+    } else {
+        putchar(' ');
+    }
+
 }
 
-void print_bottombar(int limit, int offset, int file, char* bottom, int noscroll) {
-    for (int i = file; i < (24 - OVERSCAN_Y_TIMES_2); i++) {
-        printf("\n");
+void print_bottombar(int limit, int offset, char* bottom, int noscroll) {
+    POSCursor(1, CON_ROWS);
+    printf(CLEAR_LINE);
+    if(limit > 0) printf(" Showing %d-%d of %d", offset + 1, MIN(limit, offset + CON_ROWS - 5), limit);
+    POSCursor(CON_COLS - strlen(bottom) - 1, CON_ROWS);
+    printf(bottom);
+    POSCursor(1, CON_ROWS - 1);
+    for(int i = 0; i < CON_COLS; i++) putchar('=');
+}
+
+void TUI_DrawBox(uint8_t start_X, uint8_t start_Y, uint8_t size_X, uint8_t size_Y) {
+    int X, Y;
+    CON_GetMetrics(&X, &Y);
+    for(int i = start_Y; i < start_Y + size_Y; i++) {
+        if(i == start_Y) {
+            for(int j = start_X; j < start_X + size_X; j++) {
+                if(j == start_X) {
+                    POSCursor(j , i);
+                    putchar(LEFT_TOP_CORNER);
+                } else if (j == start_X + size_X - 1) {
+                    POSCursor(j , i);
+                    putchar(RIGHT_TOP_CORNER);
+                } else {
+                    POSCursor(j , i);
+                    putchar(HOR_BAR);
+                }
+            }
+        } else if (i == start_Y + size_Y - 1) {
+            for(int j = start_X; j < start_X + size_X; j++) {
+                if(j == start_X) {
+                    POSCursor(j , i);
+                    putchar(LEFT_BOTTOM_CORNER);
+                } else if (j == start_X + size_X - 1) {
+                    POSCursor(j , i);
+                    putchar(RIGHT_BOTTOM_CORNER);
+                } else {
+                    POSCursor(j , i);
+                    putchar(HOR_BAR);
+                }
+            }
+        } else {
+            POSCursor(start_X , i);
+            putchar(VER_BAR);
+            POSCursor(start_X + size_X-1 , i);
+            putchar(VER_BAR);
+        }
     }
-    int start = offset + 1;
-    int end = offset + MIN(25 - OVERSCAN_Y_TIMES_2, limit);
-   
-    int linelen =    8   + INTLEN(start) + 1 + INTLEN(end) + 4  + INTLEN(limit) +  1 ;
-    /*            showing                        -                       of                         nul */
-    if (noscroll) linelen = 1;
-    char* wholeline = malloc(linelen);
-    if (!noscroll) sprintf(wholeline, "showing %d-%d of %d", start, end, limit);
-    else wholeline[0] = '\0';
-
-    int bottomlen = strlen(bottom);
-    int spaces = 77 - OVERSCAN_X * 2 - (linelen - 1) - bottomlen;
-
-    char buf[spaces + 1];
-    buf[spaces] = '\0';
-    for (int i = 0; i < spaces; i++) {
-        buf[i] = ' ';
-    }
-
-    printf(LINE OVERSCAN_X_SPACES "%s%s%s", wholeline, buf, bottom);
-    
-    free(wholeline);
 }
 
 void progress_bar(int percent, int line) {
-    float total = OVERSCAN_X_PROGRESS / 100.0f;
-    int bars = percent * total;
-
-    printf("\x1b[%d;%dH", line, OVERSCAN_X + 2);
-
-    char buf[OVERSCAN_X_PROGRESS + 1];
-    for (int i = 0; i < OVERSCAN_X_PROGRESS; i++) {
-        if (i < bars) buf[i] = '#';
-        else buf[i] = ' ';
+    TUI_DrawBox(1, line, CON_COLS, 3);
+    char bar[CON_COLS - 2 + 1];
+    for (int i = 0; i < CON_COLS - 2; i++) {
+        if (i < (percent * CON_COLS - 2) / 100) bar[i] = '#';
+        else bar[i] = ' ';
     }
-    buf[OVERSCAN_X_PROGRESS] = '\0';
-    printf("%s", buf);
-
-    printf("\x1b[2B\x1b[4D");
-    for (int i = 0; i < (3 - INTLEN(percent)); i++) {
-        printf(" ");
-    }
-    printf("%d%% ", percent);
+    bar[CON_COLS - 2] = '\0';
+    POSCursor(2, line + 1);
+    printf("%s", bar);
+    POSCursor(CON_COLS - 7, line + 3);
+    printf("%d%%   ", percent);
 }
 
 float total_bar = 0;
@@ -179,7 +210,7 @@ float total_bar = 0;
 void download_bar(void* data) {
     response_fd* res = data;
     float percent = (res->sz / total_bar) * 100;
-    progress_bar(percent, 14);
+    progress_bar(percent, 10);
 }
 
 void download_app(const char* appname, const char* _hostname, json_t* app) {
@@ -192,15 +223,7 @@ void download_app(const char* appname, const char* _hostname, json_t* app) {
     clear_screen();
     print_topbar(title);
 
-    int center = (25 - OVERSCAN_Y_TIMES_2) / 2;
-    for (int i = 0; i < (25 - OVERSCAN_Y_TIMES_2); i++) {
-        if (i == (center - 1) || i == (center + 1)) printf("%.*s%s", PGLN);
-        else if (i == center) printf("%.*s%s", PGLC);
-        else if (i == (center + 2)) printf("%.*s%s", PGLB);
-        else printf("\n");
-    }
-
-    print_bottombar(0, 0, 24, "Please wait until the bars finish.", 1);
+    print_bottombar(0, 0, "Please wait until the bars finish.", 1);
 
     FILE* fp = fopen(APPS_DIR "/temp.zip", "wb+");
     if(!fp) {
@@ -210,23 +233,21 @@ void download_app(const char* appname, const char* _hostname, json_t* app) {
     response_fd data;
     data.fd = fp;
 
-    char* zip_url = strdup(json_string_value(json_object_get(archive, "url")));
+    POSCursor(1, 13);
+    printf(PGLB);
 
+    progress_bar(0, 10);
+
+    char* zip_url = strdup(json_string_value(json_object_get(archive, "url")));
     total_bar = json_integer_value(json_object_get(archive, "size"));
     dl_set_file_chunk_cb(download_bar);
     dl_download_from_url_to_file(zip_url, &data);
     dl_set_file_chunk_cb(NULL);
     fseek(fp, 0, SEEK_SET);
 
-    printf("\x1b[9;0H");
-    for (int i = 0; i < 9; i++) {
-        if (i == 0 || i == 2 || i == 5 || i == 7) printf("%.*s%s", PGLN);
-        else if (i == 1 || i == 6) printf("%.*s%s", PGLC);
-        else if (i == 3) printf("%.*s%s", PGIN);
-        else if (i == 4) printf(BLNK);
-        else if (i == 8) printf("%.*s%s", PGEX);
-    }
-    
+    POSCursor(1, 13);
+    printf(PGEX);
+
     zip_error_t error;
     zip_t* zip = zip_open_from_source(zip_source_filep_create(fp, 0, data.sz, &error), 0, &error);
 
@@ -277,7 +298,11 @@ void download_app(const char* appname, const char* _hostname, json_t* app) {
         char* filename = malloc(strlen(stat.name) + 2);
         sprintf(filename, "/%s", stat.name);
 
-        printf("\x1b[12;0H" BLNK "\x1b[1A" OVERSCAN_X_SPACES "  (%d/%d) Extracting file %s\x1b[12;%dH%%", i + 1, entryamount, filename, 77 - OVERSCAN_X - 3);
+        POSCursor(1, 18);
+        printf("  (%d/%d) Extracting file %s", i + 1, entryamount, filename);
+        int con_x, con_y;
+        CON_GetPosition(&con_x, &con_y);
+        printf("%*s", CON_COLS - 7 - con_x, "");
 
         FILE* fp = fopen(filename, "wb");
         if (fp == NULL) {
@@ -297,22 +322,22 @@ void download_app(const char* appname, const char* _hostname, json_t* app) {
             current += received;
 
             int percent = (current / total) * 100;
-            progress_bar(percent, 10);
+            progress_bar(percent, 15);
             fwrite(buf, received, 1, fp);
         }
         zip_fclose(file);
         fclose(fp);
         float index1 = i + 1;
         percent = (index1 / entryamount) * 100;
-        progress_bar(percent, 15);
+        progress_bar(percent, 10);
 
         free(filename);
     }
     fclose(fp);
     zip_close(zip);
-
-    printf("\x1b[17;%dH(3/3) Installation complete.", OVERSCAN_X + 2);
-    printf("\x1b[%d;%dH     Press any button to continue.", 28 - OVERSCAN_Y, 43 - OVERSCAN_X);
+    POSCursor(1, 13);
+    printf("  (3/3) Installation complete.");
+    print_bottombar(-1, 0, "Press any button to continue.", 0);
 
     while(true) {
         VIDEO_WaitVSync();
@@ -355,6 +380,35 @@ out:
 	return ret;
 }
 
+int get_next_word_len(const char* str, int strlen) {
+    int pos = 0;
+    for(; pos < strlen; pos++) {
+        if(str[pos] == '\n' || str[pos] == ' ') {
+            return pos;
+        }
+    }
+    return pos;
+}
+
+int get_number_of_lines(const char* str, int strlen) {
+    int lines = 0;
+    int x_pos = 0;
+    for(int pos = 0; pos < strlen; pos++) {
+        if(str[pos] == ' ' && str[pos + 1] != ' ') {
+            if(x_pos + get_next_word_len(&str[pos + 1], strlen - pos - 1) > CON_COLS) {
+                x_pos = 0;
+                lines++;
+            }
+        } else if(str[pos] == '\n') {
+            x_pos = 0;
+            lines++;
+        } else {
+            x_pos++;
+        }
+    }
+    return lines;
+}
+
 void app_info(json_t* config, const char* hostname, json_t* app) {
     char* name = strdup(json_string_value(json_object_get(app, "name")));
     const char* version = json_string_value(json_object_get(app, "version"));
@@ -362,6 +416,12 @@ void app_info(json_t* config, const char* hostname, json_t* app) {
     int downloads = json_integer_value(json_object_get(app, "downloads"));
     time_t release_ts = json_integer_value(json_object_get(app, "release_date"));
     float app_size = json_integer_value(json_object_get(app, "uncompressed_size"));
+    json_t* flags = json_object_get(app, "flags");
+
+    const char* description = json_string_value(json_object_get(json_object_get(app, "description"), "long"));
+    int desclen = strlen(description);
+
+    int n_flags = json_array_size(flags);
 
     char size_str[10] = {0};
     if(app_size < 1000000) {
@@ -371,66 +431,68 @@ void app_info(json_t* config, const char* hostname, json_t* app) {
     } else {
         sprintf(size_str,"%.2f MB", (float)(app_size / 1000000));
     }
-    
 
     char timestring[12];
     strftime(timestring, 12, "%d %b %Y", gmtime(&release_ts));
 
-    FILE* temp = fopen(APPS_DIR "/temp.txt", "w+");
+    int description_offset = 8;
 
-    int i = 77, j, lines = 0;
-    
-    fprintf(temp, OVERSCAN_X_SPACES "App name: %s", name);
-    for (j = ftell(temp); j < i; j++) fputc(' ', temp);
-    lines++, i += 77;
+    int pos = 0;
+    int lines = get_number_of_lines(description, desclen);
 
-    fprintf(temp, OVERSCAN_X_SPACES "App version: %s", version);
-    for (j = ftell(temp); j < i; j++) fputc(' ', temp);
-    lines++, i += 77;
-
-    fprintf(temp, OVERSCAN_X_SPACES "Created by %s", authors);
-    for (j = ftell(temp); j < i; j++) fputc(' ', temp);
-    lines++, i += 77;
-
-    fprintf(temp, OVERSCAN_X_SPACES "Download count : %d", downloads);
-    for (j = ftell(temp); j < i; j++) fputc(' ', temp);
-    lines++, i += 77;
-    
-    fprintf(temp, OVERSCAN_X_SPACES "App size : %s", size_str);
-    for (j = ftell(temp); j < i; j++) fputc(' ', temp);
-    lines++, i += 77*2;
-    
-    fprintf(temp, OVERSCAN_X_SPACES "Released on %s", timestring);
-    for (j = ftell(temp); j < i; j++) fputc(' ', temp);
-    lines += 2;
-   
-    const char* description = json_string_value(json_object_get(json_object_get(app, "description"), "long"));
-    if (description) {
-        int desclen = strlen(description);
-
-        for (i = 0; i < desclen; j = 0) {
-            fprintf(temp, OVERSCAN_X_SPACES);
-
-            for (j = i; j < (i + OVERSCAN_X_WRAP_TO) && j < desclen && description[j] != '\n'; j++) {
-                if (description[j] != '\t') fputc(description[j], temp);
-                else fputc(' ', temp);
+    char* formatted = calloc(strlen(description) + lines, 1);
+    int x_pos = 0;
+    for(; pos < desclen; pos++) {
+        if(description[pos] == ' ') {
+            if(x_pos + get_next_word_len(&description[pos + 1], desclen - pos - 1) >= CON_COLS) {
+                x_pos = 0;
+                formatted[pos] = '\n';
+            } else {
+                x_pos++;
+                formatted[pos] = description[pos];
             }
-
-            int backupI = i;
-            i = j + (description[j] == '\n');
-
-            for ((void)j; j < (backupI + OVERSCAN_X_WRAP_TO); j++) {
-                fputc(' ', temp);
-            }
-
-            fprintf(temp, OVERSCAN_X_SPACES);
-            lines++;
+        } else if(description[pos] == '\n') {
+            x_pos = 0;
+            formatted[pos] = '\n';
+        } else if(description[pos] == '\t') {
+            formatted[pos] = ' ';
+        } else {
+            formatted[pos] = description[pos];
+            x_pos++;
         }
     }
+    int formatted_len = strlen(formatted);
+
+    int index = 0;
+    int offset = 0;
+    
+show_info:
     clear_screen();
     print_topbar(name);
 
-    printf("\n\n\n     Getting icon...Please wait");
+    printf("\n\n  App name: %s\n", name);
+    printf("  App version: %s\n", version);
+    printf("  Created by %s\n", authors);
+    printf("  Download count : %d\n", downloads);
+    printf("  App size : %s\n", size_str);
+
+    if(flags) {
+        if(n_flags) {
+            putchar('\n');
+            for(int i = 0; i < n_flags; i++) {
+                if(!strcmp(AI_FLAG, json_string_value((json_array_get(flags, i))))) {
+                printf("  This app has been made with AI assistance\n");
+                description_offset++;
+                } else if(!strcmp(NAND_FLAG, json_string_value((json_array_get(flags, i))))) {
+                printf("  This app writes to the NAND\n");
+                description_offset++;
+                }
+            }
+        }
+    }
+    
+    printf("\n  Released on %s\n\n", timestring);
+    description_offset += 3;
 
     uint8_t* icon_buff = NULL;
     char* icon_path = calloc(12 + strlen(json_string_value(json_object_get(app, "slug"))) + strlen(APPS_DIR) + 4 + 1, 1);
@@ -444,28 +506,35 @@ void app_info(json_t* config, const char* hostname, json_t* app) {
         fread(icon_buff, 1, f_size, fp);
         fclose(fp);
     } else {
-        printf("Failed!");
+        printf(" Failed! Cannot open file");
         sleep(1);
     }
 
-    int index = 0;
-    int offset = 0;
-    char line[78];
-    line[77] = '\0';
+    if(icon_buff) draw_icon(icon_buff);
+    
+    int printable = MIN(CON_ROWS - description_offset - 4, lines);
+    
     while(true) {
-        clear_screen();
-        print_topbar(name);
-
-        fseek(temp, offset * 77, SEEK_SET);
-
-        int printable = MIN(25 - OVERSCAN_Y_TIMES_2, lines);
-        for (int k = offset; k < (offset + printable); k++) {
-            fread(line, 77, 1, temp);
-            printf("%s", line);
+        int start_pos = 0;
+        for(int i = 0; i < offset; i++) {
+            for(; start_pos < desclen; start_pos++) {
+                if(formatted[start_pos] == '\n') {
+                    start_pos++;
+                    break;
+                }
+            }
         }
-
-        print_bottombar(lines, offset, printable - 1, "A to download, B for back, HOME (Start) to exit", 0);
-        if(icon_buff) draw_icon(icon_buff);
+        int j = 0;
+        char* on_screen_desc = &formatted[start_pos];
+        for(int i = 0; i < printable; i++) {
+            POSCursor(0, 10 + i);
+            printf(CLEAR_LINE);
+            for(; on_screen_desc[j] != '\n' && j < formatted_len; j++) {
+                putchar(on_screen_desc[j]);
+            }
+            j++;
+        }
+        print_bottombar(lines, 0, "A to download, B for back, HOME (Start) to exit", 0);
         int ret = process_inputs(lines, &offset, &index, 1);
         if (ret == 2) break;
         else if (ret == -1) {
@@ -475,12 +544,13 @@ void app_info(json_t* config, const char* hostname, json_t* app) {
         }
         else if (ret == 1) {
             download_app(name, hostname, app);
+            goto show_info;
         }
     }
 
     if(icon_buff) free(icon_buff);
     free(name);
-    fclose(temp);
+    free(formatted);
 }
 
 void surf_category(json_t* config, const char* hostname, const char* name, json_t* category) {
@@ -499,19 +569,21 @@ void surf_category(json_t* config, const char* hostname, const char* name, json_
 
     int index = 0;
     int offset = 0;
+    int i;
     while(true) {
         clear_screen();
         print_topbar(title);
 
-        int printable = MIN(25 - OVERSCAN_Y_TIMES_2, appsamount);
-        for (int i = offset; i < (offset + printable); i++) {
+        int printable = MIN(CON_ROWS - 4, appsamount);
+        for (i = offset; i < (offset + printable); i++) {
             json_t* app = json_array_get(apps, i);
             
-            print_cursor(i, index);
-            printf("%s\n", json_string_value(json_object_get(app, "name")));
+            print_cursor(i - offset, index - offset);
+            POSCursor(3, 3 + i - offset);
+            printf("%s", json_string_value(json_object_get(app, "name")));
         }
 
-        print_bottombar(appsamount, offset, printable - 1, "A to engage, B for back, HOME (Start) to exit", 0);
+        print_bottombar(appsamount, offset, "A to engage, B for back, HOME (Start) to exit", 0);
         int ret = process_inputs(appsamount, &offset, &index, 0);
         if (ret == 2) break;
         else if (ret == -1) {
@@ -534,15 +606,7 @@ void download_icons(const char* hostname, size_t zip_size) {
     clear_screen();
     print_topbar(title);
 
-    int center = (25 - OVERSCAN_Y_TIMES_2) / 2;
-    for (int i = 0; i < (25 - OVERSCAN_Y_TIMES_2); i++) {
-        if (i == (center - 1) || i == (center + 1)) printf("%.*s%s", PGLN);
-        else if (i == center) printf("%.*s%s", PGLC);
-        else if (i == (center + 2)) printf("%.*s%s", PGLB);
-        else printf("\n");
-    }
-
-    print_bottombar(0, 0, 24, "Please wait until the download finish.", 1);
+    print_bottombar(0, 0, "Please wait until the download finish.", 1);
 
     FILE* fp = fopen(APPS_DIR "/icons.zip", "wb+");
     if(!fp) {
@@ -558,15 +622,6 @@ void download_icons(const char* hostname, size_t zip_size) {
     dl_set_file_chunk_cb(NULL);
     fseek(fp, 0, SEEK_SET);
 
-    printf("\x1b[9;0H");
-    for (int i = 0; i < 9; i++) {
-        if (i == 0 || i == 2 || i == 5 || i == 7) printf("%.*s%s", PGLN);
-        else if (i == 1 || i == 6) printf("%.*s%s", PGLC);
-        else if (i == 3) printf("%.*s%s", PGIN);
-        else if (i == 4) printf(BLNK);
-        else if (i == 8) printf("%.*s%s", PGEX);
-    }
-    
     zip_error_t error;
     zip_t* zip = zip_open_from_source(zip_source_filep_create(fp, 0, data.sz, &error), 0, &error);
 
@@ -625,8 +680,9 @@ void download_icons(const char* hostname, size_t zip_size) {
         char* filename = malloc(strlen(stat.name) + strlen(APPS_DIR) + 12 + 2);
         sprintf(filename, "%s/apps_icons/%s", APPS_DIR, stat.name);
 
-        printf("\x1b[12;0H" BLNK "\x1b[1A" OVERSCAN_X_SPACES "  (%d/%d) Extracting file %s\x1b[12;%dH%%", i + 1, entryamount, filename, 77 - OVERSCAN_X - 3);
-
+        POSCursor(1, 18);
+        printf("  (%d/%d) Extracting file %s", i + 1, entryamount, &filename[strlen("/apps/libreshop/apps_icon")]);
+        
         FILE* fp = fopen(filename, "wb");
         if (fp == NULL) {
             printf("\nCannot open %s.\n", filename);
@@ -660,8 +716,9 @@ void download_icons(const char* hostname, size_t zip_size) {
     
     zip_close(zip);
     fclose(fp);
-
-    printf("\x1b[17;%dH(3/3) Installation complete.", OVERSCAN_X + 2);
+    POSCursor(1, 13);
+    printf("  (3/3) Installation complete.");
+    print_bottombar(-1, 0, "", 0);
     sleep(1);
     free(title);
 }
@@ -695,19 +752,19 @@ void surf_repository(json_t* config, const char* hostname) {
         clear_screen();
         print_topbar(title);
 
-        int processed = MIN(25 - OVERSCAN_Y_TIMES_2, arraysize);
+        int processed = MIN(CON_ROWS - 3, arraysize);
         for (int i = offset; i < (offset + processed); i++) {
             json_t* category = json_array_get(categories, i);
 
-            print_cursor(i, index);
-            printf("%s\n", json_string_value(json_object_get(category, "display_name")));
+            print_cursor(i - offset, index - offset);
+            POSCursor(3, 3 + i);
+            printf("%s", json_string_value(json_object_get(category, "display_name")));
         }
 
-        print_bottombar(arraysize, offset, processed - 1, "A to engage, B for back, HOME (Start) to exit", 0);
+        print_bottombar(arraysize, offset, "A to engage, B for back, HOME (Start) to exit", 0);
         int ret = process_inputs(arraysize, &offset, &index, 0);
         if (ret == 2) break;
         else if (ret == -1) {
-            clear_screen();
             clear_screen();
             printf("Exiting...\n");
             exit(0);
@@ -731,7 +788,7 @@ void open_settings() {
         clear_screen();
         print_topbar("Settings");
 
-        int printable = MIN(25 - OVERSCAN_Y_TIMES_2, lines);
+        int printable = MIN(CON_ROWS - 4, lines);
         for (int k = offset; k < (offset + printable); k++) {
             for (int l = 0; l < 77; l++) {
                 buf[l] = acknowledgements_json[l + (k * 77)];
@@ -739,7 +796,7 @@ void open_settings() {
             printf("%s", buf);
         }
 
-        print_bottombar(lines, offset, printable - 1, "B for back, HOME (Start) to exit", 0);
+        print_bottombar(lines, offset, "B for back, HOME (Start) to exit", 0);
 
         int ret = process_inputs(lines, &offset, &index, 1);
         if (ret == 2) break;
@@ -756,6 +813,8 @@ void start_tui(json_t* config) {
     int reposamount = json_array_size(repositories);
     json_t* repos = json_object_get(config, "repos");
 
+    CON_GetMetrics(&CON_COLS, &CON_ROWS);
+
     int index = 0;
     int offset = 0;
     for (int i = 0; true; i++) {
@@ -763,7 +822,7 @@ void start_tui(json_t* config) {
             clear_screen();
             print_topbar("Pick a repository");
     
-            int printable = MIN(25 - OVERSCAN_Y_TIMES_2, reposamount);
+            int printable = MIN(CON_ROWS - 4, reposamount);
             for (int j = offset; j < (offset + printable); j++) {
                 json_t* repo = json_object_get(repos, json_string_value(json_array_get(repositories, j)));
                 json_t* information = json_object_get(repo, "information");
@@ -771,14 +830,15 @@ void start_tui(json_t* config) {
                 const char* provider = json_string_value(json_object_get(information, "provider"));
                 const char* name = json_string_value(json_object_get(information, "name"));
 
-                print_cursor(j, index);
+                print_cursor(j - offset, index - offset);
+                POSCursor(3, 3 + j);
                 printf("%s: %s\n", provider, name);
             }
 
-            print_bottombar(reposamount, offset, printable - 1, "A to engage, 1 (X) for settings, HOME (Start) to exit", 0);
+            print_bottombar(reposamount, offset, "A to engage, 1 (X) for settings, HOME (Start) to exit", 0);
         }
         int ret = (i == 0 && reposamount == 1) ? 1 : process_inputs(reposamount, &offset, &index, 0);
-
+        
         if (ret == -1) break;
         else if (ret == 1) {
             const char* hostname = json_string_value(json_array_get(repositories, index));
@@ -788,4 +848,5 @@ void start_tui(json_t* config) {
             open_settings();
         }
     }
+    clear_screen();
 }
