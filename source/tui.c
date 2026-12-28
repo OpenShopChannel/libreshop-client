@@ -142,10 +142,10 @@ void print_cursor(int currentfile, int cursor) {
 
 }
 
-void print_bottombar(int limit, int offset, char* bottom, int noscroll) {
+void print_bottombar(int limit, int offset, char* bottom, int printable) {
     POSCursor(1, CON_ROWS);
     printf(CLEAR_LINE);
-    if(limit > 0) printf(" Showing %d-%d of %d", offset + 1, MIN(limit, offset + CON_ROWS - 5), limit);
+    if(limit > 0) printf(" Showing %d-%d of %d", offset + 1, printable ? offset + printable : MIN(limit, offset + CON_ROWS - 5), limit);
     POSCursor(CON_COLS - strlen(bottom) - 1, CON_ROWS);
     printf(bottom);
     POSCursor(1, CON_ROWS - 1);
@@ -435,12 +435,10 @@ void app_info(json_t* config, const char* hostname, json_t* app) {
     char timestring[12];
     strftime(timestring, 12, "%d %b %Y", gmtime(&release_ts));
 
-    int description_offset = 8;
-
     int pos = 0;
     int lines = get_number_of_lines(description, desclen);
 
-    char* formatted = calloc(strlen(description) + lines, 1);
+    char* formatted = calloc(strlen(description) + lines + 1, 1);
     int x_pos = 0;
     for(; pos < desclen; pos++) {
         if(description[pos] == ' ') {
@@ -462,15 +460,16 @@ void app_info(json_t* config, const char* hostname, json_t* app) {
         }
     }
     int formatted_len = strlen(formatted);
+    lines = get_number_of_lines(formatted, formatted_len);
 
-    int index = 0;
-    int offset = 0;
+    int start_line = 0;
     
 show_info:
+    int description_offset = 8;
     clear_screen();
     print_topbar(name);
 
-    printf("\n\n  App name: %s\n", name);
+    printf("\n  App name: %s\n", name);
     printf("  App version: %s\n", version);
     printf("  Created by %s\n", authors);
     printf("  Download count : %d\n", downloads);
@@ -491,7 +490,8 @@ show_info:
         }
     }
     
-    printf("\n  Released on %s\n\n", timestring);
+    printf("  Released on %s", timestring);
+    printf("\n\nDescription :");
     description_offset += 3;
 
     uint8_t* icon_buff = NULL;
@@ -512,11 +512,11 @@ show_info:
 
     if(icon_buff) draw_icon(icon_buff);
     
-    int printable = MIN(CON_ROWS - description_offset - 4, lines);
+    int printable = MIN(CON_ROWS - 2 - description_offset, lines);
     
     while(true) {
         int start_pos = 0;
-        for(int i = 0; i < offset; i++) {
+        for(int i = 0; i < start_line; i++) {
             for(; start_pos < desclen; start_pos++) {
                 if(formatted[start_pos] == '\n') {
                     start_pos++;
@@ -527,27 +527,38 @@ show_info:
         int j = 0;
         char* on_screen_desc = &formatted[start_pos];
         for(int i = 0; i < printable; i++) {
-            POSCursor(0, 10 + i);
+            POSCursor(1, description_offset + 1 + i);
             printf(CLEAR_LINE);
             for(; on_screen_desc[j] != '\n' && j < formatted_len; j++) {
                 putchar(on_screen_desc[j]);
             }
             j++;
         }
-        print_bottombar(lines, 0, "A to download, B for back, HOME (Start) to exit", 0);
-        int ret = process_inputs(lines, &offset, &index, 1);
-        if (ret == 2) break;
-        else if (ret == -1) {
-            clear_screen();
-            printf("Exiting...\n");
-            exit(0);
-        }
-        else if (ret == 1) {
-            download_app(name, hostname, app);
-            goto show_info;
+        print_bottombar(lines, start_line, "A to download, B for back, HOME (Start) to exit", printable);
+        while(1) {
+            VIDEO_WaitVSync();
+            WPAD_ScanPads();
+            uint16_t pressed = WPAD_ButtonsDown(0);
+
+            if(pressed & WPAD_BUTTON_DOWN && start_line < lines - printable) {
+                start_line++;
+                break;
+            } else if(pressed & WPAD_BUTTON_UP && start_line > 0) {
+                start_line--;
+                break;
+            } else if(pressed & WPAD_BUTTON_A) {
+                download_app(name, hostname, app);
+                goto show_info;
+            } else if(pressed & WPAD_BUTTON_B) {
+                goto go_back;
+            } else if(pressed & WPAD_BUTTON_HOME) {
+                clear_screen();
+                printf("Exiting...");
+                exit(0);
+            }
         }
     }
-
+go_back:
     if(icon_buff) free(icon_buff);
     free(name);
     free(formatted);
