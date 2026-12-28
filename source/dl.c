@@ -24,6 +24,7 @@
 #include <unistd.h>
 #include <string.h>
 
+#include "config.h"
 #include "dl.h"
 
 #include <curl/curl.h>
@@ -74,6 +75,8 @@ int dl_init() {
 		ret = -1;
 		goto exit;
 	}
+
+	curl_easy_setopt(curl, CURLOPT_USERAGENT, "LibreShop/" VERSION);
 
 	curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
 	curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
