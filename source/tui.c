@@ -27,6 +27,8 @@
 #define AI_FLAG "AI_ASSISTED"
 #define NAND_FLAG "WRITES_TO_NAND"
 
+#define ICONS_ZIP_URL "https://hbb1.oscwii.org/hbb/homebrew_browser/temp_files.zip"
+
 // needed for MIN
 #include <sys/param.h>
 
@@ -419,6 +421,7 @@ void app_info(json_t* config, const char* hostname, json_t* app) {
     json_t* flags = json_object_get(app, "flags");
 
     const char* description = json_string_value(json_object_get(json_object_get(app, "description"), "long"));
+    const char* description_short = json_string_value(json_object_get(json_object_get(app, "description"), "short"));
     int desclen = strlen(description);
 
     int n_flags = json_array_size(flags);
@@ -491,8 +494,10 @@ show_info:
     }
     
     printf("  Released on %s", timestring);
-    printf("\n\nDescription :");
-    description_offset += 3;
+    printf("\n\nShort description :\n\n");
+    printf(description_short);
+    if(lines) printf("\n\nlong description :");
+    description_offset += 7;
 
     uint8_t* icon_buff = NULL;
     char* icon_path = calloc(12 + strlen(json_string_value(json_object_get(app, "slug"))) + strlen(APPS_DIR) + 4 + 1, 1);
@@ -512,7 +517,7 @@ show_info:
 
     if(icon_buff) draw_icon(icon_buff);
     
-    int printable = MIN(CON_ROWS - 2 - description_offset, lines);
+    int printable = MIN(CON_ROWS - 3 - description_offset, lines);
     
     while(true) {
         int start_pos = 0;
@@ -609,7 +614,6 @@ void surf_category(json_t* config, const char* hostname, const char* name, json_
 
     free(title);
 }
-char* zip_url = "https://hbb1.oscwii.org/hbb/homebrew_browser/temp_files.zip";
 void download_icons(const char* hostname, size_t zip_size) {
     char* title = malloc(12 + 5 + 1);
     sprintf(title, "Downloading icons");
@@ -629,7 +633,7 @@ void download_icons(const char* hostname, size_t zip_size) {
 
     total_bar = zip_size;
     dl_set_file_chunk_cb(download_bar);
-    dl_download_from_url_to_file(zip_url, &data);
+    dl_download_from_url_to_file(ICONS_ZIP_URL, &data);
     dl_set_file_chunk_cb(NULL);
     fseek(fp, 0, SEEK_SET);
 
@@ -744,7 +748,7 @@ void surf_repository(json_t* config, const char* hostname) {
 
     const char* name = json_string_value(json_object_get(information, "name"));
     size_t zip_size = 0;
-    dl_get_size_from_url(zip_url, &zip_size);
+    dl_get_size_from_url(ICONS_ZIP_URL, &zip_size);
     if(json_is_true(json_object_get(config, "download_icons_dialog"))
         && zip_size != (size_t)json_integer_value(json_object_get(config, "icons_zip_size")))
     {
