@@ -337,6 +337,7 @@ void download_app(const char* appname, const char* _hostname, json_t* app) {
     }
     fclose(fp);
     zip_close(zip);
+    remove(APPS_DIR "/temp.zip");
     POSCursor(1, 13);
     printf("  (3/3) Installation complete.");
     print_bottombar(-1, 0, "Press any button to continue.", 0);
@@ -731,6 +732,7 @@ void download_icons(const char* hostname, size_t zip_size) {
     
     zip_close(zip);
     fclose(fp);
+    remove(APPS_DIR "/icons.zip");
     POSCursor(1, 13);
     printf("  (3/3) Installation complete.");
     print_bottombar(-1, 0, "", 0);
